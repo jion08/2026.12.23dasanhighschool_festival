@@ -5,7 +5,7 @@
     "festival": {
       "board": {
         ".read": true,
-        ".write": "auth != null && auth.uid === 'REPLACE_WITH_ADMIN_UID' && newData.exists()",
+        ".write": "auth != null && auth.uid === 'rUf6nqk1rcVZDR54nxOcWVdV8v72' && newData.exists()",
         ".validate": "newData.hasChildren(['revision', 'payload'])",
         "revision": {
           ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
