@@ -2,7 +2,7 @@
 window.FESTIVAL_FIREBASE = {
   apiKey: "AIzaSyBi90RKia5L4WhyeAd-_rxI79cOVmWlW80",
   authDomain: "dasanhighschoolfestival.firebaseapp.com",
-  databaseURL: "",
+  databaseURL: "https://dasanhighschoolfestival-default-rtdb.asia-southeast1.firebasedatabase.app/",
   projectId: "dasanhighschoolfestival",
   storageBucket: "dasanhighschoolfestival.firebasestorage.app",
   messagingSenderId: "212981868205",
