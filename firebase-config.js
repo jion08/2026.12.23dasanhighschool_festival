@@ -7,5 +7,5 @@ window.FESTIVAL_FIREBASE = {
   storageBucket: "dasanhighschoolfestival.firebasestorage.app",
   messagingSenderId: "212981868205",
   appId: "1:212981868205:web:d1e508ab4a06caf46c0824",
-  adminUid: ""
+  adminUid: "rUf6nqk1rcVZDR54nxOcWVdV8v72"
 };
