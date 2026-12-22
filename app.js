@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const initial=()=>{const zones=[{id:'z1',name:'팽이(베이블레이드) 존',direction:'←',note:'우승 시 1코인 지급!',groups:[{id:'g1',name:'일반석',price:'2코인',status:'auto'}]},{id:'z2',name:'팬사인존',direction:'↑',note:'',groups:[{id:'g2',name:'일반석',price:'1코인',status:'auto'}]},{id:'z3',name:'최면 & 수면존',direction:'↑',note:'',groups:[{id:'g3',name:'비즈니스',price:'2코인',status:'auto'},{id:'g4',name:'이코노미',price:'1코인',status:'auto'}]}];let objects=[];const add=(g,n,x,y)=>{for(let i=0;i<n;i++)objects.push({id:uid(),type:'seat',group:g,name:String(i+1),x:x+i%3*14,y:y+Math.floor(i/3)*16,w:12,h:13,start:null});};add('g1',5,4,5);add('g2',5,54,5);add('g3',2,4,66);add('g4',3,54,66);objects.push({id:uid(),type:'wall',name:'가벽',x:48,y:2,w:2,h:96},{id:uid(),type:'wall',name:'가벽',x:2,y:45,w:96,h:2});return {title:'FESTIVAL GUIDE',mode:'count',threshold:70,seconds:8,auto:true,zones,objects,history:[]}};
 const config=window.FESTIVAL_FIREBASE||{};
-const configured=!!(config.apiKey&&config.authDomain&&config.databaseURL&&config.projectId&&config.appId&&config.adminUid);
+const configured=!!(config.apiKey&&config.authDomain&&config.projectId&&config.appId);
 const KEY='festival-guide-github-v2-'+(configured?config.projectId:'demo');let state;try{state=JSON.parse(localStorage.getItem(KEY))||initial();if(!Array.isArray(state.zones)||!Array.isArray(state.objects))state=initial()}catch{state=initial()}
 let view=location.hash==='#admin'?'admin':'display',tab='operation',slide=0,selected=null,filter='all',lastSlide=Date.now(),animate=false,installEvent=null,drag=null,revision=0,saving=false,queued=false,toastTimer,pending=false;
 let authAPI=null,dbAPI=null,auth=null,board=null,user=null,authReady=!configured,remoteReady=false,connected=false,latest=null,cloudError='',connection=configured?'Firebase 연결 중':'체험 모드 · 이 기기에만 저장';
@@ -64,12 +64,13 @@ async function bootCloud(){
     const {adminUid,...firebaseConfig}=config;
     const fb=appAPI.initializeApp(firebaseConfig);
     auth=a.getAuth(fb);
-    const db=d.getDatabase(fb);
-    board=d.ref(db,'festival/board');
     a.onAuthStateChanged(auth,u=>{
       user=u;authReady=true;render();
-      if(u&&!isAdmin())toast('관리자 UID가 일치하지 않습니다.');
+      if(u&&config.adminUid&&!isAdmin())toast('등록된 관리자 계정이 아닙니다.');
     });
+    if(!config.databaseURL){connection='Realtime Database 주소 설정 대기';updateSync();return}
+    const db=d.getDatabase(fb);
+    board=d.ref(db,'festival/board');
     d.onValue(d.ref(db,'.info/connected'),snap=>{
       connected=snap.val()===true;
       connection=connected?'Firebase 실시간 연결':'Firebase 연결 끊김';
@@ -84,16 +85,12 @@ async function bootCloud(){
   }catch(e){cloudError='Firebase 연결 실패 · 인터넷과 설정 확인';connection=cloudError;authReady=true;render()}
 }
 function loginScreen(){
-  return '<div class="panel pin-box"><h1>축제 운영 관리자</h1><p class="muted">'+esc(cloudError||(!authReady?'Firebase 인증 확인 중…':'관리자 이메일과 비밀번호로 로그인하세요.'))+'</p>'+
-  (authReady&&auth?'<form id="loginForm" class="fields"><label>이메일<input name="email" type="email" autocomplete="username" required></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" type="submit">관리자 로그인</button></form>':'')+
-  (user?'<button data-act="logout">다른 계정으로 로그인</button>':'')+'<button data-act="display">안내판으로 돌아가기</button></div>';
+  const message=!authReady?'Firebase 인증 확인 중…':user?(config.adminUid?'등록된 관리자 구글 계정으로 로그인하세요.':'아래 UID를 관리자 설정에 등록해야 편집할 수 있습니다.'):'등록된 관리자 구글 계정으로 로그인하세요.';
+  return '<div class="panel pin-box"><h1>축제 운영 관리자</h1><p class="muted">'+esc(message)+'</p>'+
+  (authReady&&auth&&!user?'<button class="primary" data-act="google-login">Google 계정으로 로그인</button>':'')+
+  (user?'<div class="fields"><label>로그인 계정<input value="'+esc(user.email||user.displayName||'Google 계정')+'" readonly></label><label>사용자 UID<input value="'+esc(user.uid)+'" readonly></label><button data-act="copy-uid">UID 복사</button><button data-act="logout">다른 계정으로 로그인</button></div>':'')+
+  (cloudError?'<p class="muted">'+esc(cloudError)+'</p>':'')+'<button data-act="display">안내판으로 돌아가기</button></div>';
 }
-document.addEventListener('submit',async e=>{
-  if(e.target.id!=='loginForm')return;e.preventDefault();
-  const form=e.target,btn=form.querySelector('button');btn.disabled=true;btn.textContent='로그인 중…';
-  try{await authAPI.signInWithEmailAndPassword(auth,form.elements.email.value,form.elements.password.value)}
-  catch(err){toast('로그인 실패 · 이메일과 비밀번호를 확인하세요.');btn.disabled=false;btn.textContent='관리자 로그인'}
-});
 function updateSync(){let a=$('#sync');if(a)a.textContent=cloudError||connection;let b=$('#liveStatus');if(b)b.textContent=configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중'}
 let fadeLayer=null;
 function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}$('#app').classList.remove('page-slide-in');document.body.classList.remove('page-sliding')}
@@ -136,6 +133,14 @@ function valid(s){return s&&typeof s.title==='string'&&['count','status'].includ
 document.addEventListener('click',async e=>{let b=e.target.closest('[data-act]'),obj=e.target.closest('[data-obj]');if(obj&&tab==='operation'){toggle(obj.dataset.obj);return}if(!b)return;const a=b.dataset.act,id=b.dataset.id;let o,z,g;
 if(['addseat','addwall','duplicate','deleteobj','addzone','addgroup','deletegroup','deletezone','import','reset','initialize'].includes(a)&&!canEdit()){toast('관리자 로그인 및 Firebase 연결이 필요합니다.');return}
 switch(a){
+case 'google-login':
+  if(!auth||!authAPI)return;
+  b.disabled=true;b.textContent='로그인 중…';
+  try{const provider=new authAPI.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await authAPI.signInWithPopup(auth,provider)}
+  catch(err){toast('Google 로그인 실패: '+(err.code||err.message));b.disabled=false;b.textContent='Google 계정으로 로그인'}
+  return;
+case 'copy-uid':
+  if(user)try{await navigator.clipboard.writeText(user.uid);toast('UID 복사 완료')}catch{toast('위 UID를 직접 복사해 주세요.')}return;
 case 'logout':if(saving||queued){toast('저장 완료 후 로그아웃하세요.');return}if(auth)await authAPI.signOut(auth);return;
 case 'initialize':save();render();return;
 case 'slide':switchSlide(Number(id));return;
