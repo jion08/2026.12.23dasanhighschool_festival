@@ -1,14 +1,11 @@
-// Firebase Console > Project settings > Your apps > Web app 에서 복사한 설정
-// Firebase 웹 설정(API key 포함)과 관리자 UID는 공개 식별자입니다.
-// 관리자 비밀번호, 서비스 계정 JSON, 비밀 키는 여기에 적지 마세요.
+// Firebase 웹 앱의 공개 구성값입니다. 관리자 비밀번호나 서비스 계정 키를 넣지 마세요.
 window.FESTIVAL_FIREBASE = {
-  apiKey: "",
-  authDomain: "",
+  apiKey: "AIzaSyBi90RKia5L4WhyeAd-_rxI79cOVmWlW80",
+  authDomain: "dasanhighschoolfestival.firebaseapp.com",
   databaseURL: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
-  // Authentication > Users에 나오는 관리자 User UID (필수)
+  projectId: "dasanhighschoolfestival",
+  storageBucket: "dasanhighschoolfestival.firebasestorage.app",
+  messagingSenderId: "212981868205",
+  appId: "1:212981868205:web:d1e508ab4a06caf46c0824",
   adminUid: ""
 };
