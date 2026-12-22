@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "festival": {
+      "board": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'REPLACE_WITH_ADMIN_UID' && newData.exists()",
+        ".validate": "newData.hasChildren(['revision', 'payload'])",
+        "revision": {
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 1000000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
