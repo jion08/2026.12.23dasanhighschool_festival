@@ -96,7 +96,7 @@ document.addEventListener('submit',async e=>{
 });
 function updateSync(){let a=$('#sync');if(a)a.textContent=cloudError||connection;let b=$('#liveStatus');if(b)b.textContent=configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중'}
 let fadeLayer=null;
-function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}}
+function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}$('#app').classList.remove('page-slide-in');document.body.classList.remove('page-sliding')}
 function selectView(v){clearFade();view=v;location.hash=v==='admin'?'admin':'display';if(v==='display')lastSlide=Date.now();render()}
 function switchSlide(i){
   if(slide===i){lastSlide=Date.now();return}
@@ -104,14 +104,16 @@ function switchSlide(i){
   const previous=view==='display'?$('#app .screen'):null;
   if(previous&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     const layer=previous.cloneNode(true);
-    layer.classList.add('page-fade-out');
+    layer.classList.add('page-slide-out');
     layer.setAttribute('aria-hidden','true');
     layer.inert=true;
     layer.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
     fadeLayer=layer;
+    document.body.classList.add('page-sliding');
     document.body.appendChild(layer);
+    $('#app').classList.add('page-slide-in');
     layer.addEventListener('animationend',()=>{if(fadeLayer===layer)clearFade()},{once:true});
-    setTimeout(()=>{if(fadeLayer===layer)clearFade()},1700);
+    setTimeout(()=>{if(fadeLayer===layer)clearFade()},2100);
   }
   slide=i;lastSlide=Date.now();animate=false;render();
 }
