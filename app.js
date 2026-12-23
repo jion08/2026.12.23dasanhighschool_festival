@@ -4,6 +4,7 @@ const initial=()=>{const zones=[{id:'z1',name:'팽이(베이블레이드) 존',d
 const config=window.FESTIVAL_FIREBASE||{};
 const configured=!!(config.apiKey&&config.authDomain&&config.projectId&&config.appId);
 const KEY='festival-guide-github-v2-'+(configured?config.projectId:'demo');let state;try{state=JSON.parse(localStorage.getItem(KEY))||initial();if(!Array.isArray(state.zones)||!Array.isArray(state.objects))state=initial()}catch{state=initial()}
+const MENU_PIN_KEY='festival-guide-menu-pinned';let menuPinned=false;try{menuPinned=localStorage.getItem(MENU_PIN_KEY)==='1'}catch{}
 let view=location.hash==='#admin'?'admin':'display',tab='operation',slide=0,selected=null,filter='all',lastSlide=Date.now(),animate=false,installEvent=null,drag=null,revision=0,saving=false,queued=false,toastTimer,pending=false;
 let authAPI=null,dbAPI=null,auth=null,board=null,user=null,authReady=!configured,remoteReady=false,connected=false,latest=null,cloudError='',connection=configured?'Firebase 연결 중':'체험 모드 · 이 기기에만 저장';
 if(!configured&&!localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(state));
@@ -95,7 +96,14 @@ function updateSync(){let a=$('#sync');if(a)a.textContent=cloudError||connection
 let fadeLayer=null;
 function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}$('#app').classList.remove('page-slide-in');document.body.classList.remove('page-sliding')}
 function selectView(v){clearFade();view=v;location.hash=v==='admin'?'admin':'display';if(v==='display')lastSlide=Date.now();render()}
+function toggleMenuPin(){
+  menuPinned=!menuPinned;
+  try{localStorage.setItem(MENU_PIN_KEY,menuPinned?'1':'0')}catch{}
+  lastSlide=Date.now();
+  if(menuPinned&&slide!==0)switchSlide(0);else render();
+}
 function switchSlide(i){
+  if(menuPinned&&i!==0)return;
   if(slide===i){lastSlide=Date.now();return}
   clearFade();
   const previous=view==='display'?$('#app .screen'):null;
@@ -115,7 +123,7 @@ function switchSlide(i){
   slide=i;lastSlide=Date.now();animate=false;render();
 }
 function groupDisplay(g,zone){const s=stats(g.id),single=zone.groups.length===1,st=status(g),note=slide===0&&single&&zone.note;let value,cls='';if(slide===0)value=esc(g.price);else if(state.mode==='status'){value=st==='free'?'여유':'혼잡';cls=st}else{value=s.left+'자리 남음<small>'+s.used+'/'+s.total+' 사용 중</small>';cls=s.left===0?'full':st}return '<div class="group '+cls+(single?' single':' multi')+(note?' has-note':'')+'"><span class="group-label">'+esc(single?(slide===0?'이용 가격':'현재 현황'):g.name)+'</span>'+(note?'<span class="group-note">'+esc(zone.note)+'</span>':'')+'<span class="group-value">'+value+'</span></div>'}
-function display(){return '<div class="screen '+(slide===0?'price-screen':'status-screen')+'"><div class="display-top"><span class="brand">'+esc(state.title)+'</span><span class="live" id="liveStatus">'+esc(configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중')+'</span></div><div class="heading"><div><h1>'+(slide===0?'가격표':'실시간 혼잡도')+'</h1></div><span class="page-num">0'+(slide+1)+' / 02</span></div><div class="slides"><div class="slide '+(animate?'enter':'')+'">'+state.zones.map(z=>'<section class="zone-card"><div class="zone-top"><div class="arrow">'+esc(z.direction)+'</div><div class="zone-name">'+esc(z.name)+'</div></div><div class="group-list '+(z.groups.length===1?'single-list':'multi-list')+'">'+z.groups.map(g=>groupDisplay(g,z)).join('')+'</div>'+(slide===0&&z.note&&z.groups.length!==1?'<p class="note">'+esc(z.note)+'</p>':'')+'</section>').join('')+'</div></div><footer class="display-foot"><div class="dots"><button class="dot '+(slide===0?'on':'')+'" data-act="slide" data-id="0" aria-label="가격표"></button><button class="dot '+(slide===1?'on':'')+'" data-act="slide" data-id="1" aria-label="혼잡도"></button></div><div class="foot-actions"><button class="ghost" data-act="fullscreen" aria-label="전체 화면">⛶</button>'+(installEvent?'<button class="ghost" data-act="install">설치</button>':'')+'<button class="ghost" data-act="admin">관리</button></div></footer></div>'}
+function display(){return '<div class="screen '+(slide===0?'price-screen':'status-screen')+'"><div class="display-top"><span class="brand">'+esc(state.title)+'</span><span class="live" id="liveStatus">'+esc(configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중')+'</span></div><div class="heading"><div><h1>'+(slide===0?'가격표':'실시간 혼잡도')+'</h1></div><span class="page-num">0'+(slide+1)+' / 02</span></div><div class="slides"><div class="slide '+(animate?'enter':'')+'">'+state.zones.map(z=>'<section class="zone-card"><div class="zone-top"><div class="arrow">'+esc(z.direction)+'</div><div class="zone-name">'+esc(z.name)+'</div></div><div class="group-list '+(z.groups.length===1?'single-list':'multi-list')+'">'+z.groups.map(g=>groupDisplay(g,z)).join('')+'</div>'+(slide===0&&z.note&&z.groups.length!==1?'<p class="note">'+esc(z.note)+'</p>':'')+'</section>').join('')+'</div></div><footer class="display-foot"><div class="dots"><button class="dot '+(slide===0?'on':'')+'" data-act="slide" data-id="0" aria-label="가격표"></button><button class="dot '+(slide===1?'on':'')+'" data-act="slide" data-id="1" aria-label="혼잡도" '+(menuPinned?'disabled aria-disabled="true"':'')+'></button></div><div class="foot-actions"><button class="pin-menu '+(menuPinned?'pinned':'')+'" data-act="pin-menu" aria-pressed="'+menuPinned+'">'+(menuPinned?'고정 해제':'메뉴 고정')+'</button><button class="ghost" data-act="fullscreen" aria-label="전체 화면">⛶</button>'+(installEvent?'<button class="ghost" data-act="install">설치</button>':'')+'<button class="ghost" data-act="admin">관리</button></div></footer></div>'}
 const field=(label,attrs,value,type='text')=>'<label>'+esc(label)+'<input type="'+type+'" '+attrs+' value="'+esc(value)+'"></label>';
 const opts=(list,now)=>list.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(now)?'selected':'')+'>'+esc(l)+'</option>').join('');
 const select=(label,attrs,list,now)=>'<label>'+esc(label)+'<select '+attrs+'>'+opts(list,now)+'</select></label>';
@@ -143,6 +151,7 @@ case 'copy-uid':
   if(user)try{await navigator.clipboard.writeText(user.uid);toast('UID 복사 완료')}catch{toast('위 UID를 직접 복사해 주세요.')}return;
 case 'logout':if(saving||queued){toast('저장 완료 후 로그아웃하세요.');return}if(auth)await authAPI.signOut(auth);return;
 case 'initialize':save();render();return;
+case 'pin-menu':toggleMenuPin();return;
 case 'slide':switchSlide(Number(id));return;
 case 'admin':selectView('admin');return;case 'display':selectView('display');return;case 'newdisplay':window.open(location.href.split('#')[0]+'#display','festival-display');return;
 case 'fullscreen':try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('이 브라우저에서는 전체 화면을 지원하지 않습니다.')}return;
@@ -171,5 +180,5 @@ let swipeX=null;document.addEventListener('touchstart',e=>{if(view==='display')s
 window.addEventListener('hashchange',()=>{let next=location.hash==='#admin'?'admin':'display';if(view!==next){clearFade();view=next;render()}});window.addEventListener('storage',e=>{if(!configured&&e.key===KEY&&e.newValue){state=JSON.parse(e.newValue);render()}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;render()});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-setInterval(()=>{document.querySelectorAll('[data-start]').forEach(e=>e.textContent=duration(Number(e.dataset.start)));if(view==='display'&&state.auto&&Date.now()-lastSlide>=state.seconds*1000)switchSlide(1-slide);if(pending&&!document.activeElement?.matches('input,select')){pending=false;render()}},250);
+setInterval(()=>{document.querySelectorAll('[data-start]').forEach(e=>e.textContent=duration(Number(e.dataset.start)));if(view==='display'&&!menuPinned&&state.auto&&Date.now()-lastSlide>=state.seconds*1000)switchSlide(1-slide);if(pending&&!document.activeElement?.matches('input,select')){pending=false;render()}},250);
 render();bootCloud();
