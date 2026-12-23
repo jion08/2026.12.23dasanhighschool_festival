@@ -36,3 +36,6 @@
 .screen .dot.on{background:#0754db}
 @media(orientation:portrait){.screen .multi-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(orientation:landscape) and (max-height:650px){.screen{padding:10px 18px;gap:7px}.screen .heading h1{font-size:clamp(27px,7vh,46px)}.screen .zone-card{padding:10px;gap:8px}.screen .zone-top{align-items:flex-start}.screen .arrow{width:42px;height:42px;font-size:34px}.screen .zone-name{font-size:clamp(20px,3vw,32px)}.screen .group.single.has-note{grid-template-columns:minmax(0,1fr) auto}.screen .group-note{grid-column:1/-1;grid-row:2;justify-self:stretch;font-size:14px}.screen .group-value,.screen .multi .group-value{font-size:clamp(20px,3vw,34px)}.screen .group-label{font-size:15px}.screen .group-value small{font-size:12px}.screen .multi-list{grid-template-columns:1fr}}
+
+/* A per-display menu lock, independent of the Firebase settings. */
+.screen .foot-actions .pin-menu{background:#d9e7fa;border:1px solid #8baddc;color:#12479d;padding:6px 9px;white-space:nowrap}.screen .foot-actions .pin-menu.pinned{background:#0754db;color:#fff;border-color:#0754db}.screen .dot:disabled{opacity:.4;cursor:default}.screen .foot-actions{align-items:center;gap:3px}.screen .display-foot{gap:6px}.screen .dots{flex-shrink:0}
