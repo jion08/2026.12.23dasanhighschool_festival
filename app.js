@@ -6,9 +6,9 @@ const configured=!!(config.apiKey&&config.authDomain&&config.projectId&&config.a
 const KEY='festival-guide-github-v2-'+(configured?config.projectId:'demo');let state;try{state=JSON.parse(localStorage.getItem(KEY))||initial();if(!Array.isArray(state.zones)||!Array.isArray(state.objects))state=initial()}catch{state=initial()}
 const MENU_PIN_KEY='festival-guide-menu-pinned';let menuPinned=false;try{menuPinned=localStorage.getItem(MENU_PIN_KEY)==='1'}catch{}
 let view=location.hash==='#admin'?'admin':'display',tab='operation',slide=0,selected=null,filter='all',lastSlide=Date.now(),animate=false,installEvent=null,drag=null,revision=0,saving=false,queued=false,toastTimer,pending=false;
-let authAPI=null,dbAPI=null,auth=null,board=null,user=null,authReady=!configured,remoteReady=false,connected=false,latest=null,cloudError='',connection=configured?'Firebase 연결 중':'체험 모드 · 이 기기에만 저장';
+let authAPI=null,dbAPI=null,auth=null,db=null,board=null,user=null,pinSession=false,pinBusy=false,pinError='',authReady=!configured,remoteReady=false,connected=false,latest=null,cloudError='',connection=configured?'Firebase 연결 중':'체험 모드 · 이 기기에만 저장';
 if(!configured&&!localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(state));
-const isAdmin=()=>!!user&&user.uid===config.adminUid;
+const isAdmin=()=>!!user&&(user.uid===config.adminUid||pinSession);
 const canEdit=()=>!configured||(isAdmin()&&remoteReady&&connected&&!cloudError);
 const groups=()=>state.zones.flatMap(z=>z.groups.map(g=>({...g,zone:z.name}))),groupOf=id=>groups().find(g=>g.id===id),seats=g=>state.objects.filter(o=>o.type==='seat'&&(!g||o.group===g)),stats=g=>{const all=seats(g),used=all.filter(o=>o.start!=null).length;return {total:all.length,used,left:all.length-used}},status=g=>{const s=stats(g.id);return g.status==='free'?'free':g.status==='busy'?'busy':s.total>0&&s.used/s.total*100>=state.threshold?'busy':'free'},duration=start=>{let t=Math.max(0,Math.floor((Date.now()-start)/1000));return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':')};
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2500)}
@@ -65,13 +65,17 @@ async function bootCloud(){
     const {adminUid,...firebaseConfig}=config;
     const fb=appAPI.initializeApp(firebaseConfig);
     auth=a.getAuth(fb);
-    a.onAuthStateChanged(auth,u=>{
-      user=u;authReady=true;render();
-      if(u&&config.adminUid&&!isAdmin())toast('등록된 관리자 계정이 아닙니다.');
+    if(config.databaseURL){db=d.getDatabase(fb);board=d.ref(db,'festival/board')}
+    a.onAuthStateChanged(auth,async u=>{
+      if(pinBusy){user=u;authReady=true;return}
+      user=u;pinSession=false;authReady=!u||!u.isAnonymous;
+      if(u?.isAnonymous&&db){
+        try{const snap=await d.get(d.ref(db,'festival/adminSessions/'+u.uid));if(auth.currentUser?.uid===u.uid)pinSession=snap.exists()}catch{}
+      }
+      if(auth.currentUser?.uid!==(u?.uid))return;
+      authReady=true;if(!pinBusy)render();
     });
-    if(!config.databaseURL){connection='Realtime Database 주소 설정 대기';updateSync();return}
-    const db=d.getDatabase(fb);
-    board=d.ref(db,'festival/board');
+    if(!db){connection='Realtime Database 주소 설정 대기';updateSync();return}
     d.onValue(d.ref(db,'.info/connected'),snap=>{
       connected=snap.val()===true;
       connection=connected?'Firebase 실시간 연결':'Firebase 연결 끊김';
@@ -86,12 +90,29 @@ async function bootCloud(){
   }catch(e){cloudError='Firebase 연결 실패 · 인터넷과 설정 확인';connection=cloudError;authReady=true;render()}
 }
 function loginScreen(){
-  const message=!authReady?'Firebase 인증 확인 중…':user?(config.adminUid?'등록된 관리자 구글 계정으로 로그인하세요.':'아래 UID를 관리자 설정에 등록해야 편집할 수 있습니다.'):'등록된 관리자 구글 계정으로 로그인하세요.';
+  const message=!authReady?'관리자 인증 확인 중…':'관리자 PIN을 입력하세요. 한 번 인증하면 이 기기에서 유지됩니다.';
   return '<div class="panel pin-box"><h1>축제 운영 관리자</h1><p class="muted">'+esc(message)+'</p>'+
-  (authReady&&auth&&!user?'<button class="primary" data-act="google-login">Google 계정으로 로그인</button>':'')+
-  (user?'<div class="fields"><label>로그인 계정<input value="'+esc(user.email||user.displayName||'Google 계정')+'" readonly></label><label>사용자 UID<input value="'+esc(user.uid)+'" readonly></label><button data-act="copy-uid">UID 복사</button><button data-act="logout">다른 계정으로 로그인</button></div>':'')+
+  (authReady&&auth&&db?'<form id="pinForm" class="fields"><label>관리자 PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN 입력" pattern="[0-9]{4,12}" minlength="4" maxlength="12" required></label><button class="primary" type="submit" '+(pinBusy?'disabled':'')+'>'+(pinBusy?'확인 중…':'입장')+'</button></form>':'')+
+  (pinError?'<p role="alert" style="color:#b52b3b;font-weight:700">'+esc(pinError)+'</p>':'')+
   (cloudError?'<p class="muted">'+esc(cloudError)+'</p>':'')+'<button data-act="display">안내판으로 돌아가기</button></div>';
 }
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='pinForm')return;
+  e.preventDefault();if(pinBusy||!auth||!db)return;
+  const input=e.target.elements.pin,entered=input.value.trim();
+  if(!/^[0-9]{4,12}$/.test(entered))return;
+  pinBusy=true;pinError='';render();
+  try{
+    await authAPI.setPersistence(auth,authAPI.browserLocalPersistence);
+    if(auth.currentUser&&!auth.currentUser.isAnonymous)await authAPI.signOut(auth);
+    const u=auth.currentUser|| (await authAPI.signInAnonymously(auth)).user;
+    await dbAPI.set(dbAPI.ref(db,'festival/adminSessions/'+u.uid),entered);
+    user=u;pinSession=true;authReady=true;pinError='';
+  }catch(err){
+    pinSession=false;authReady=true;
+    pinError=err.code==='auth/operation-not-allowed'?'Firebase에서 익명 인증을 먼저 활성화하세요.':err.code==='PERMISSION_DENIED'||err.code==='permission-denied'?'PIN이 틀렸거나 Firebase 규칙 설정이 완료되지 않았습니다.':'인증 실패: '+(err.code||err.message);
+  }finally{pinBusy=false;render()}
+});
 function updateSync(){let a=$('#sync');if(a)a.textContent=cloudError||connection;let b=$('#liveStatus');if(b)b.textContent=configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중'}
 let fadeLayer=null;
 function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}$('#app').classList.remove('page-slide-in');document.body.classList.remove('page-sliding')}
@@ -141,15 +162,10 @@ function valid(s){return s&&typeof s.title==='string'&&['count','status'].includ
 document.addEventListener('click',async e=>{let b=e.target.closest('[data-act]'),obj=e.target.closest('[data-obj]');if(obj&&tab==='operation'){toggle(obj.dataset.obj);return}if(!b)return;const a=b.dataset.act,id=b.dataset.id;let o,z,g;
 if(['addseat','addwall','duplicate','deleteobj','addzone','addgroup','deletegroup','deletezone','import','reset','initialize'].includes(a)&&!canEdit()){toast('관리자 로그인 및 Firebase 연결이 필요합니다.');return}
 switch(a){
-case 'google-login':
-  if(!auth||!authAPI)return;
-  b.disabled=true;b.textContent='로그인 중…';
-  try{const provider=new authAPI.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await authAPI.signInWithPopup(auth,provider)}
-  catch(err){toast('Google 로그인 실패: '+(err.code||err.message));b.disabled=false;b.textContent='Google 계정으로 로그인'}
+case 'logout':
+  if(saving||queued){toast('저장 완료 후 로그아웃하세요.');return}
+  if(auth){try{if(user?.isAnonymous&&db)await dbAPI.remove(dbAPI.ref(db,'festival/adminSessions/'+user.uid))}catch{}pinSession=false;pinError='';await authAPI.signOut(auth)}
   return;
-case 'copy-uid':
-  if(user)try{await navigator.clipboard.writeText(user.uid);toast('UID 복사 완료')}catch{toast('위 UID를 직접 복사해 주세요.')}return;
-case 'logout':if(saving||queued){toast('저장 완료 후 로그아웃하세요.');return}if(auth)await authAPI.signOut(auth);return;
 case 'initialize':save();render();return;
 case 'pin-menu':toggleMenuPin();return;
 case 'slide':switchSlide(Number(id));return;
