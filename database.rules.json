@@ -5,7 +5,7 @@
     "festival": {
       "board": {
         ".read": true,
-        ".write": "auth != null && auth.uid === 'rUf6nqk1rcVZDR54nxOcWVdV8v72' && newData.exists()",
+        ".write": "auth != null && newData.exists() && (auth.uid === 'rUf6nqk1rcVZDR54nxOcWVdV8v72' || (auth.token.firebase.sign_in_provider === 'anonymous' && root.child('festival/adminPin').exists() && root.child('festival/adminSessions').child(auth.uid).exists() && root.child('festival/adminSessions').child(auth.uid).val() === root.child('festival/adminPin').val()))",
         ".validate": "newData.hasChildren(['revision', 'payload'])",
         "revision": {
           ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
@@ -15,6 +15,16 @@
         },
         "$other": {
           ".validate": false
+        }
+      },
+      "adminPin": {
+        ".read": false,
+        ".write": false
+      },
+      "adminSessions": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!data.exists() || (root.child('festival/adminPin').exists() && data.val() === root.child('festival/adminPin').val()))",
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!newData.exists() || (root.child('festival/adminPin').exists() && newData.isString() && newData.val() === root.child('festival/adminPin').val()))"
         }
       }
     }
