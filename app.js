@@ -4,8 +4,8 @@ const initial=()=>{const zones=[{id:'z1',name:'팽이(베이블레이드) 존',d
 const config=window.FESTIVAL_FIREBASE||{};
 const configured=!!(config.apiKey&&config.authDomain&&config.projectId&&config.appId);
 const KEY='festival-guide-github-v2-'+(configured?config.projectId:'demo');let state;try{state=JSON.parse(localStorage.getItem(KEY))||initial();if(!Array.isArray(state.zones)||!Array.isArray(state.objects))state=initial()}catch{state=initial()}
-const MENU_PIN_KEY='festival-guide-menu-pinned';let menuPinned=false;try{menuPinned=localStorage.getItem(MENU_PIN_KEY)==='1'}catch{}
-let view=location.hash==='#admin'?'admin':'display',tab='operation',slide=0,selected=null,filter='all',lastSlide=Date.now(),animate=false,installEvent=null,drag=null,revision=0,saving=false,queued=false,toastTimer,pending=false;
+const MENU_PIN_KEY='festival-guide-menu-pinned';let menuPinned=false,pinnedSlide=0;try{const saved=localStorage.getItem(MENU_PIN_KEY);menuPinned=['1','price','status'].includes(saved);pinnedSlide=saved==='status'?1:0}catch{}
+let view=location.hash==='#admin'?'admin':'display',tab='operation',slide=menuPinned?pinnedSlide:0,selected=null,filter='all',lastSlide=Date.now(),animate=false,installEvent=null,drag=null,revision=0,saving=false,queued=false,toastTimer,pending=false;
 let authAPI=null,dbAPI=null,auth=null,db=null,board=null,user=null,pinSession=false,pinBusy=false,pinError='',authReady=!configured,remoteReady=false,connected=false,latest=null,cloudError='',connection=configured?'Firebase 연결 중':'체험 모드 · 이 기기에만 저장';
 if(!configured&&!localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(state));
 const isAdmin=()=>!!user&&(user.uid===config.adminUid||pinSession);
@@ -125,12 +125,12 @@ function clearFade(){if(fadeLayer){fadeLayer.remove();fadeLayer=null}$('#app').c
 function selectView(v){clearFade();view=v;location.hash=v==='admin'?'admin':'display';if(v==='display')lastSlide=Date.now();render()}
 function toggleMenuPin(){
   menuPinned=!menuPinned;
-  try{localStorage.setItem(MENU_PIN_KEY,menuPinned?'1':'0')}catch{}
-  lastSlide=Date.now();
-  if(menuPinned&&slide!==0)switchSlide(0);else render();
+  if(menuPinned)pinnedSlide=slide;
+  try{localStorage.setItem(MENU_PIN_KEY,menuPinned?(pinnedSlide===1?'status':'price'):'0')}catch{}
+  lastSlide=Date.now();clearFade();render();
 }
 function switchSlide(i){
-  if(menuPinned&&i!==0)return;
+  if(menuPinned&&i!==pinnedSlide)return;
   if(slide===i){lastSlide=Date.now();return}
   clearFade();
   const previous=view==='display'?$('#app .screen'):null;
@@ -150,7 +150,7 @@ function switchSlide(i){
   slide=i;lastSlide=Date.now();animate=false;render();
 }
 function groupDisplay(g,zone){const s=stats(g.id),single=zone.groups.length===1,st=status(g),note=slide===0&&single&&zone.note,mode=['count','status'].includes(zone.displayMode)?zone.displayMode:state.mode;let value,cls='';if(slide===0)value=esc(g.price);else if((mode==='status'||zone.id==='z3'||(zone.name.includes('최면')&&zone.name.includes('수면')))&&s.total>0&&s.left===0){value='만석';cls='full'}else if(mode==='status'){value=st==='free'?'여유':'혼잡';cls=st}else{value=s.left+'자리 남음<small>'+s.used+'/'+s.total+' 사용 중</small>';cls=s.left===0?'full':st}return '<div class="group '+cls+(single?' single':' multi')+(note?' has-note':'')+'"><span class="group-label">'+esc(single?(slide===0?'이용 가격':'현재 현황'):g.name)+'</span>'+(note?'<span class="group-note">'+esc(zone.note)+'</span>':'')+'<span class="group-value">'+value+'</span></div>'}
-function display(){return '<div class="screen '+(slide===0?'price-screen':'status-screen')+'"><div class="display-top"><span class="brand">'+esc(state.title)+'</span><span class="live" id="liveStatus">'+esc(configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중')+'</span></div><div class="heading"><div><h1>'+(slide===0?'가격표':'실시간 혼잡도')+'</h1></div><span class="page-num">0'+(slide+1)+' / 02</span></div><div class="slides"><div class="slide '+(animate?'enter':'')+'">'+state.zones.map(z=>'<section class="zone-card"><div class="zone-top"><div class="arrow">'+esc(z.direction)+'</div><div class="zone-name">'+esc(z.name)+'</div></div><div class="group-list '+(z.groups.length===1?'single-list':'multi-list')+'">'+z.groups.map(g=>groupDisplay(g,z)).join('')+'</div>'+(slide===0&&z.note&&z.groups.length!==1?'<p class="note">'+esc(z.note)+'</p>':'')+'</section>').join('')+'</div></div><footer class="display-foot"><div class="dots"><button class="dot '+(slide===0?'on':'')+'" data-act="slide" data-id="0" aria-label="가격표"></button><button class="dot '+(slide===1?'on':'')+'" data-act="slide" data-id="1" aria-label="혼잡도" '+(menuPinned?'disabled aria-disabled="true"':'')+'></button></div><div class="foot-actions"><button class="pin-menu '+(menuPinned?'pinned':'')+'" data-act="pin-menu" aria-pressed="'+menuPinned+'">'+(menuPinned?'고정 해제':'메뉴 고정')+'</button><button class="ghost" data-act="fullscreen" aria-label="전체 화면">⛶</button>'+(installEvent?'<button class="ghost" data-act="install">설치</button>':'')+'<button class="ghost" data-act="admin">관리</button></div></footer></div>'}
+function display(){return '<div class="screen '+(slide===0?'price-screen':'status-screen')+'"><div class="display-top"><span class="brand">'+esc(state.title)+'</span><span class="live" id="liveStatus">'+esc(configured?(connected&&remoteReady?(revision>0?'실시간 연동':'초기 데이터 등록 대기'):'연결 대기 · 마지막 정보'):'축제 운영 중')+'</span></div><div class="heading"><div><h1>'+(slide===0?'가격표':'실시간 혼잡도')+'</h1></div><span class="page-num">0'+(slide+1)+' / 02</span></div><div class="slides"><div class="slide '+(animate?'enter':'')+'">'+state.zones.map(z=>'<section class="zone-card"><div class="zone-top"><div class="arrow">'+esc(z.direction)+'</div><div class="zone-name">'+esc(z.name)+'</div></div><div class="group-list '+(z.groups.length===1?'single-list':'multi-list')+'">'+z.groups.map(g=>groupDisplay(g,z)).join('')+'</div>'+(slide===0&&z.note&&z.groups.length!==1?'<p class="note">'+esc(z.note)+'</p>':'')+'</section>').join('')+'</div></div><footer class="display-foot"><div class="dots"><button class="dot '+(slide===0?'on':'')+'" data-act="slide" data-id="0" aria-label="가격표" '+(menuPinned&&pinnedSlide!==0?'disabled aria-disabled="true"':'')+'></button><button class="dot '+(slide===1?'on':'')+'" data-act="slide" data-id="1" aria-label="혼잡도" '+(menuPinned&&pinnedSlide!==1?'disabled aria-disabled="true"':'')+'></button></div><div class="foot-actions"><button class="pin-menu '+(menuPinned?'pinned':'')+'" data-act="pin-menu" aria-pressed="'+menuPinned+'">'+(menuPinned?'고정 해제':'화면 고정')+'</button><button class="ghost" data-act="fullscreen" aria-label="전체 화면">⛶</button>'+(installEvent?'<button class="ghost" data-act="install">설치</button>':'')+'<button class="ghost" data-act="admin">관리</button></div></footer></div>'}
 const field=(label,attrs,value,type='text')=>'<label>'+esc(label)+'<input type="'+type+'" '+attrs+' value="'+esc(value)+'"></label>';
 const opts=(list,now)=>list.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(now)?'selected':'')+'>'+esc(l)+'</option>').join('');
 const select=(label,attrs,list,now)=>'<label>'+esc(label)+'<select '+attrs+'>'+opts(list,now)+'</select></label>';
