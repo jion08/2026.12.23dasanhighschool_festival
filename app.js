@@ -106,7 +106,13 @@ document.addEventListener('submit',async e=>{
     await authAPI.setPersistence(auth,authAPI.browserLocalPersistence);
     if(auth.currentUser&&!auth.currentUser.isAnonymous)await authAPI.signOut(auth);
     const u=auth.currentUser|| (await authAPI.signInAnonymously(auth)).user;
-    await dbAPI.set(dbAPI.ref(db,'festival/adminSessions/'+u.uid),entered);
+    const sessionRef=dbAPI.ref(db,'festival/adminSessions/'+u.uid);
+    try{await dbAPI.set(sessionRef,entered)}
+    catch(err){
+      const numeric=Number(entered);
+      if(!/permission.?denied/i.test(err.code||err.message)||!Number.isSafeInteger(numeric)||String(numeric)!==entered)throw err;
+      await dbAPI.set(sessionRef,numeric);
+    }
     user=u;pinSession=true;authReady=true;pinError='';
   }catch(err){
     pinSession=false;authReady=true;
