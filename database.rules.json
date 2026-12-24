@@ -24,7 +24,7 @@
       "adminSessions": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!data.exists() || (root.child('festival/adminPin').exists() && data.val() === root.child('festival/adminPin').val()))",
-          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!newData.exists() || (root.child('festival/adminPin').exists() && newData.isString() && newData.val() === root.child('festival/adminPin').val()))"
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!newData.exists() || (root.child('festival/adminPin').exists() && (newData.isString() || newData.isNumber()) && newData.val() === root.child('festival/adminPin').val()))"
         }
       }
     }
